@@ -1,0 +1,28 @@
+# AegisFlow one-command stack:   docker compose up --build
+# Mission Control UI -> http://localhost:8000   |   Swagger -> http://localhost:8000/docs
+#
+# Optional keys are read from a local ".env" file (copy .env.example to .env).
+# With no keys set the AI Council runs as the offline "simulated_council".
+services:
+  aegisflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aegisflow:latest
+    container_name: aegisflow
+    ports:
+      - "8000:8000"
+    volumes:
+      # SQLite ledger (WAL), aegisflow_config.json, weights.json, council_history.jsonl, PAUSE files
+      - ./aegisflow_data:/app/aegisflow_data
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    # Run as your host user so the bind-mounted ./aegisflow_data stays writable on Linux.
+    # (Defaults to uid/gid 1000, the user baked into the image.)
+    user: "${AEGISFLOW_UID:-1000}:${AEGISFLOW_GID:-1000}"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
