@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AegisFlow Mission Control</title>
+<meta name="description" content="AegisFlow - Multi-Worker Autonomous AI &amp; Risk Orchestration Engine - live Mission Control">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html, body { background: #060a13; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  .card { background: linear-gradient(180deg, #0d1526 0%, #0a1120 100%); border: 1px solid #1b2740; border-radius: 0.75rem; }
+  .card-title { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: #7b8bab; font-weight: 600; }
+  .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 0.5rem; font-size: 0.82rem; font-weight: 600; border: 1px solid transparent; cursor: pointer; transition: transform .08s ease, filter .15s ease, opacity .15s ease; }
+  .btn:hover:not(:disabled) { filter: brightness(1.15); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-red { background: #3b0f17; border-color: #7f1d2d; color: #fecaca; }
+  .btn-green { background: #0b2e22; border-color: #136b4c; color: #a7f3d0; }
+  .btn-blue { background: #0c2547; border-color: #1d4f91; color: #bfdbfe; }
+  .btn-amber { background: #3a2a07; border-color: #7a5a0e; color: #fde68a; }
+  .btn-slate { background: #121a2c; border-color: #2a3956; color: #cbd5e1; }
+  .btn-xs { padding: 0.2rem 0.5rem; font-size: 0.68rem; border-radius: 0.375rem; }
+  .badge { display: inline-block; padding: 0.12rem 0.5rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; border: 1px solid transparent; white-space: nowrap; }
+  .b-green { background: #0b2e22; color: #6ee7b7; border-color: #136b4c; }
+  .b-red { background: #3b0f17; color: #fca5a5; border-color: #7f1d2d; }
+  .b-amber { background: #3a2a07; color: #fcd34d; border-color: #7a5a0e; }
+  .b-gray { background: #151d30; color: #94a3b8; border-color: #2a3956; }
+  .b-blue { background: #0c2547; color: #93c5fd; border-color: #1d4f91; }
+  .dot { width: 0.55rem; height: 0.55rem; border-radius: 9999px; display: inline-block; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.8); } }
+  @keyframes flash-green { from { background: rgba(16, 185, 129, .28); } to { background: transparent; } }
+  @keyframes flash-red { from { background: rgba(239, 68, 68, .30); } to { background: transparent; } }
+  tr.row-ok.fresh { animation: flash-green 1.4s ease-out; }
+  tr.row-bad.fresh { animation: flash-red 1.4s ease-out; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: #7b8bab; font-weight: 600; padding: 0.5rem 0.75rem; border-bottom: 1px solid #1b2740; position: sticky; top: 0; background: #0b1324; z-index: 1; }
+  td { padding: 0.45rem 0.75rem; font-size: 0.8rem; border-bottom: 1px solid #111b30; white-space: nowrap; }
+  tr.row-ok td:first-child { box-shadow: inset 3px 0 0 #10b981; }
+  tr.row-bad td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+  .scroll-y { overflow-y: auto; }
+  .scroll-x { overflow-x: auto; }
+  .scroll-y::-webkit-scrollbar, .scroll-x::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-y::-webkit-scrollbar-thumb, .scroll-x::-webkit-scrollbar-thumb { background: #22304d; border-radius: 4px; }
+  .bar-track { background: #121b30; border-radius: 9999px; height: 0.6rem; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 9999px; transition: width .5s ease, background-color .5s ease; }
+  .spinner { width: 0.9rem; height: 0.9rem; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 9999px; animation: spin .7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .filter-btn.active { background: #1d4f91; border-color: #2f6fc4; color: #fff; }
+  details > summary { cursor: pointer; color: #7b8bab; font-size: 0.72rem; }
+  pre { white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<header class="border-b border-slate-800/80 bg-[#070c18]/90 sticky top-0 z-20 backdrop-blur">
+  <div class="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-sky-900/40">A</div>
+      <div>
+        <h1 class="text-base sm:text-lg font-semibold tracking-tight">AegisFlow <span class="text-slate-400 font-normal">Mission Control</span></h1>
+        <p class="text-[11px] text-slate-500">Multi-Worker Autonomous AI &amp; Risk Orchestration Engine &middot; 100% synthetic data</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4 text-xs">
+      <div class="hidden sm:block text-slate-500">Uptime <span id="uptime" class="mono text-slate-300">--</span></div>
+      <div class="hidden md:block text-slate-500">Last tick <span id="last-update" class="mono text-slate-300">--:--:--</span></div>
+      <div class="hidden md:block text-slate-500">v<span id="version" class="mono text-slate-300">--</span></div>
+      <div id="conn-badge" class="badge b-amber flex items-center gap-2" title="WebSocket telemetry connection">
+        <span id="conn-dot" class="dot bg-amber-400 pulse"></span>
+        <span id="conn-text">RECONNECTING</span>
+      </div>
+    </div>
+  </div>
+  <div id="fallback-banner" class="hidden bg-amber-950/60 border-t border-amber-900/50 text-amber-300 text-[11px] text-center py-1">
+    WebSocket unavailable &mdash; REST polling fallback active (refreshing every 2s). Reconnecting in the background&hellip;
+  </div>
+</header>
+
+<main class="max-w-[1500px] mx-auto px-4 py-5 space-y-5">
+
+  <!-- KPI cards -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="Key performance indicators">
+    <div class="card p-4" id="kpi-exposure">
+      <div class="flex items-center justify-between"><span class="card-title">Portfolio Exposure</span><span id="kpi-exposure-cap" class="text-[11px] text-slate-500 mono">max 3.0%</span></div>
+      <div class="mt-2 flex items-end gap-2"><span id="kpi-exposure-val" class="text-3xl font-semibold mono">0.00%</span><span id="kpi-exposure-of" class="text-sm text-slate-500 mb-1 mono">/ 3.0%</span></div>
+      <div class="bar-track mt-3"><div id="kpi-exposure-bar" class="bar-fill bg-emerald-500" style="width:0%"></div></div>
+      <div id="kpi-exposure-note" class="mt-2 text-[11px] text-slate-500">0% of cap used</div>
+    </div>
+
+    <div class="card p-4" id="kpi-pnl">
+      <div class="flex items-center justify-between"><span class="card-title">Realized Daily PnL</span><span id="kpi-pnl-badge" class="badge b-gray">FLAT</span></div>
+      <div class="mt-2"><span id="kpi-pnl-val" class="text-3xl font-semibold mono text-slate-200">0.00%</span></div>
+      <div id="kpi-pnl-note" class="mt-4 text-[11px] text-slate-500">Closed simulated positions, today (UTC)</div>
+    </div>
+
+    <div class="card p-4" id="kpi-guard">
+      <div class="flex items-center justify-between"><span class="card-title">Guardrails &amp; Circuit Breakers</span><span id="kpi-guard-badge" class="badge b-green">ACTIVE</span></div>
+      <div class="mt-2"><span id="kpi-guard-status" class="text-3xl font-semibold tracking-tight text-emerald-300">ACTIVE</span></div>
+      <div id="kpi-guard-detail" class="mt-3 text-[11px] text-slate-500">No breakers tripped &middot; 0 workers paused</div>
+    </div>
+
+    <div class="card p-4" id="kpi-council">
+      <div class="flex items-center justify-between"><span class="card-title">AI Council &middot; Risk Multiplier</span><span id="kpi-council-mode" class="badge b-blue">--</span></div>
+      <div class="mt-2 flex items-end gap-2"><span id="kpi-council-mult" class="text-3xl font-semibold mono">1.00x</span><span class="text-sm text-slate-500 mb-1 mono">0.25x &ndash; 1.25x</span></div>
+      <div class="relative mt-3 bar-track" title="Average tuned weight inside the hard bounds">
+        <div class="absolute inset-y-0 w-px bg-slate-600" style="left:75%"></div>
+        <div id="kpi-council-marker" class="absolute -top-0.5 w-2.5 h-3.5 rounded-sm bg-sky-400" style="left:75%; transform:translateX(-50%); transition:left .5s ease"></div>
+      </div>
+      <div id="kpi-council-detail" class="mt-2 text-[11px] text-slate-500">Regime: awaiting first audit</div>
+    </div>
+  </section>
+
+  <!-- Chaos / guardrail demo bar -->
+  <section class="card p-4" aria-label="Interactive demo controls">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <span class="card-title">Chaos &amp; Guardrail Demo Bar</span>
+      <span class="text-[11px] text-slate-500">One-click proof that the deterministic guardrails judge every event in milliseconds</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="btn-inject-bad" class="btn btn-red" type="button">Inject Oversized 5.0% Risk Trade</button>
+      <button id="btn-inject-good" class="btn btn-green" type="button">Inject Valid 0.5% Trade</button>
+      <button id="btn-council" class="btn btn-blue" type="button">Run AI Council Audit Now</button>
+      <button id="btn-pause" class="btn btn-amber" type="button">Global Pause</button>
+      <button id="btn-clear-breakers" class="btn btn-slate" type="button" title="Resume and release all tripped circuit breakers">Release Breakers</button>
+      <button id="btn-reset" class="btn btn-slate" type="button">Reset Demo</button>
+    </div>
+    <div id="demo-result" class="hidden mt-3 rounded-lg border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- Worker grid -->
+  <section class="card" aria-label="Worker health">
+    <div class="px-4 pt-4 pb-2 flex items-center justify-between">
+      <span class="card-title">Live Worker Health Grid</span>
+      <span id="worker-count" class="text-[11px] text-slate-500">0 workers</span>
+    </div>
+    <div class="scroll-x">
+      <table>
+        <thead><tr>
+          <th>Worker</th><th>Status</th><th>Uptime</th><th>Processed</th><th>Errors</th><th>Restarts</th><th>PID</th><th>Heartbeat</th><th>Tuned weight</th><th>Chaos</th>
+        </tr></thead>
+        <tbody id="workers-body"><tr><td colspan="10" class="text-slate-500 py-6 text-center">Waiting for telemetry&hellip;</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Ledger + council -->
+  <section class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+    <div class="card xl:col-span-2 flex flex-col" aria-label="Guardrail audit ledger">
+      <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="card-title">Guardrail Audit Ledger &middot; live decision stream</span>
+        <div class="flex items-center gap-2 text-[11px]">
+          <span class="badge b-green" id="cnt-ok">0 approved</span>
+          <span class="badge b-red" id="cnt-bad">0 rejected</span>
+          <span class="badge b-gray" id="cnt-rate">-- approval</span>
+          <button class="btn btn-slate btn-xs filter-btn active" data-filter="all" type="button">All</button>
+          <button class="btn btn-slate btn-xs filter-btn" data-filter="approved" type="button">Approved</button>
+          <button class="btn btn-slate btn-xs filter-btn" data-filter="rejected" type="button">Rejected</button>
+        </div>
+      </div>
+      <div class="scroll-x scroll-y" style="max-height: 520px">
+        <table>
+          <thead><tr>
+            <th>Time</th><th>Verdict</th><th>Reason code</th><th>Source</th><th>Asset</th><th>Side</th><th>Risk (proposed &rarr; final)</th><th>Latency</th>
+          </tr></thead>
+          <tbody id="ledger-body"><tr><td colspan="8" class="text-slate-500 py-6 text-center">No decisions yet&hellip;</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card flex flex-col" aria-label="AI Council">
+      <div class="px-4 pt-4 pb-2 flex items-center justify-between">
+        <span class="card-title">AI Council &middot; 4-agent debate</span>
+        <span id="council-mode-chip" class="badge b-blue">--</span>
+      </div>
+      <div class="px-4 pb-4 space-y-3 flex-1">
+        <div id="council-meta" class="flex flex-wrap gap-2 text-[11px]"></div>
+        <div id="council-transcript" class="space-y-2 scroll-y pr-1" style="max-height: 300px">
+          <p class="text-xs text-slate-500">No audit loaded yet. Press <span class="text-sky-300 font-semibold">Run AI Council Audit Now</span> to watch the debate and the weights update.</p>
+        </div>
+        <details id="council-raw-wrap" class="hidden"><summary>Raw audit JSON</summary><pre id="council-raw" class="mono text-[11px] text-slate-400 mt-2 max-h-56 overflow-auto"></pre></details>
+        <div>
+          <div class="flex items-center justify-between mb-1"><span class="card-title">weights.json &middot; per-agent risk multipliers</span><span class="text-[10px] text-slate-500 mono">hard bounds 0.25x &ndash; 1.25x</span></div>
+          <div id="weights-list" class="space-y-1.5"><p class="text-xs text-slate-500">Weights load after the first poll.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="text-center text-[11px] text-slate-600 pb-6">
+    AegisFlow &middot; deterministic guardrails first, AI advisory second &middot;
+    <a class="text-sky-500 hover:underline" href="/docs">Swagger /docs</a> &middot;
+    <a class="text-sky-500 hover:underline" href="/health">/health</a>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var W_MIN = 0.25, W_MAX = 1.25;
+  var MAX_ROWS = 200, SHOW_ROWS = 100;
+
+  var state = {
+    ws: null, wsOpen: false, retry: 0, reconnectTimer: null, pollTimer: null, slowTimer: null,
+    lastMsg: 0, decisions: [], seen: {}, fresh: {}, filter: 'all', firstPaint: true,
+    workers: [], weights: {}, councilMode: null, councilLast: null, councilBusy: false,
+    caps: { exposure: 3.0, single: null },
+    guard: { portfolio_exposure_pct: 0, daily_pnl_pct: 0, active_breakers: [], global_pause: false, paused_workers: [] }
+  };
+
+  /* ------------------------------------------------------------------ helpers */
+  function esc(v) {
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function num(v) { var n = Number(v); return (v === null || v === undefined || v === '' || !isFinite(n)) ? null : n; }
+  function pick(obj, keys) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (v !== undefined && v !== null) return v;
+    }
+    return undefined;
+  }
+  function pickLike(obj, re) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    var ks = Object.keys(obj);
+    for (var i = 0; i < ks.length; i++) {
+      if (re.test(ks[i]) && obj[ks[i]] !== null && obj[ks[i]] !== undefined) return obj[ks[i]];
+    }
+    return undefined;
+  }
+  function findKey(obj, key, depth) {
+    depth = depth === undefined ? 4 : depth;
+    if (!obj || typeof obj !== 'object' || depth < 0) return undefined;
+    if (Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== null) return obj[key];
+    var ks = Object.keys(obj);
+    for (var i = 0; i < ks.length; i++) {
+      var r = findKey(obj[ks[i]], key, depth - 1);
+      if (r !== undefined) return r;
+    }
+    return undefined;
+  }
+  function fmtPct(v, d) { var n = num(v); return n === null ? '--' : n.toFixed(d === undefined ? 2 : d) + '%'; }
+  function fmtDur(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    if (h > 0) return h + 'h ' + String(m).padStart(2, '0') + 'm';
+    if (m > 0) return m + 'm ' + String(r).padStart(2, '0') + 's';
+    return r + 's';
+  }
+  function fmtTime(ts) {
+    if (ts === undefined || ts === null || ts === '') return '--';
+    var d;
+    if (typeof ts === 'number') d = new Date(ts < 1e12 ? ts * 1000 : ts);
+    else d = new Date(ts);
+    if (isNaN(d.getTime())) return String(ts).slice(11, 19) || String(ts);
+    return d.toLocaleTimeString([], { hour12: false });
+  }
+  function truthy(v) {
+    if (typeof v === 'string') return ['1', 'true', 'yes', 'approved'].indexOf(v.toLowerCase()) >= 0;
+    return Boolean(Number(v)) || v === true;
+  }
+  function short(v, n) {
+    n = n || 48;
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'string') return v.length > n ? v.slice(0, n - 1) + '\u2026' : v;
+    if (typeof v === 'object') {
+      var inner = pick(v, ['regime', 'label', 'verdict', 'summary', 'name']);
+      if (inner !== undefined && typeof inner !== 'object') return short(inner, n);
+      var s = JSON.stringify(v);
+      return s.length > n ? s.slice(0, n - 1) + '\u2026' : s;
+    }
+    return String(v);
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || 'GET', headers: { 'Accept': 'application/json' } };
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    return fetch(path, init).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = { raw: txt }; }
+        if (!res.ok && !(path === '/health' && data)) {
+          var detail = data && data.detail !== undefined ? data.detail : txt;
+          throw new Error(res.status + ' ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)));
+        }
+        return data;
+      });
+    });
+  }
+
+  /* -------------------------------------------------------------- result banner */
+  function showResult(kind, html) {
+    var box = $('demo-result');
+    var cls = { ok: 'border-emerald-700 bg-emerald-950/50 text-emerald-200', bad: 'border-red-700 bg-red-950/50 text-red-200',
+                info: 'border-sky-700 bg-sky-950/50 text-sky-200', warn: 'border-amber-700 bg-amber-950/50 text-amber-200' }[kind] || '';
+    box.className = 'mt-3 rounded-lg border px-3 py-2 text-sm ' + cls;
+    box.innerHTML = html;
+  }
+
+  /* --------------------------------------------------------------- connection UI */
+  function setBadge(live) {
+    var badge = $('conn-badge'), dot = $('conn-dot'), text = $('conn-text');
+    if (live) {
+      badge.className = 'badge b-green flex items-center gap-2';
+      dot.className = 'dot bg-emerald-400 pulse';
+      text.textContent = 'LIVE';
+    } else {
+      badge.className = 'badge b-amber flex items-center gap-2';
+      dot.className = 'dot bg-amber-400 pulse';
+      text.textContent = 'RECONNECTING';
+    }
+    $('fallback-banner').classList.toggle('hidden', live);
+  }
+
+  function connect() {
+    if (state.ws) { try { state.ws.close(); } catch (e) { /* ignore */ } }
+    var proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    var ws;
+    try { ws = new WebSocket(proto + '://' + location.host + '/ws/telemetry'); }
+    catch (e) { scheduleReconnect(); return; }
+    state.ws = ws;
+    var closed = false;
+    ws.onopen = function () {
+      state.wsOpen = true; state.retry = 0; state.lastMsg = Date.now();
+      setBadge(true); stopPolling();
+    };
+    ws.onmessage = function (ev) {
+      try { onTelemetry(JSON.parse(ev.data)); } catch (e) { console.error('telemetry parse error', e); }
+    };
+    function lost() {
+      if (closed) return;
+      closed = true;
+      if (state.ws === ws) { state.wsOpen = false; setBadge(false); startPolling(); scheduleReconnect(); }
+    }
+    ws.onclose = lost;
+    ws.onerror = lost;
+  }
+
+  function scheduleReconnect() {
+    if (state.reconnectTimer) return;
+    var delay = Math.min(10000, 1000 * Math.pow(2, state.retry));
+    state.retry += 1;
+    state.reconnectTimer = setTimeout(function () { state.reconnectTimer = null; connect(); }, delay);
+  }
+
+  function reconnectNow() {
+    if (state.reconnectTimer) { clearTimeout(state.reconnectTimer); state.reconnectTimer = null; }
+    state.retry = 0;
+    connect();
+  }
+
+  function startPolling() {
+    if (state.pollTimer) return;
+    refreshRest();
+    state.pollTimer = setInterval(refreshRest, 2000);
+  }
+  function stopPolling() {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  }
+
+  function refreshRest() {
+    api('/api/v1/workers').then(function (d) { state.workers = (d && d.workers) || []; renderWorkers(); }).catch(function () {});
+    api('/api/v1/guardrails/status').then(function (s) { applyStatus(s); }).catch(function () {});
+    api('/api/v1/audit?limit=50').then(function (d) { if (d && d.items) mergeDecisions(d.items); }).catch(function () {});
+    api('/health').then(function (h) { if (h) { setUptime(h.uptime_sec); if (h.version) $('version').textContent = h.version; } }).catch(function () {});
+    $('last-update').textContent = new Date().toLocaleTimeString([], { hour12: false });
+  }
+
+  function applyStatus(s) {
+    if (!s) return;
+    var exp = num(pick(s, ['portfolio_exposure_pct']));
+    var pnl = num(pick(s, ['daily_pnl_pct']));
+    if (exp !== null) state.guard.portfolio_exposure_pct = exp;
+    if (pnl !== null) state.guard.daily_pnl_pct = pnl;
+    if (s.active_breakers !== undefined) state.guard.active_breakers = s.active_breakers;
+    if (s.global_pause !== undefined) state.guard.global_pause = s.global_pause;
+    if (s.paused_workers !== undefined) state.guard.paused_workers = s.paused_workers;
+    var cap = num(findKey(s, 'max_total_exposure_pct'));
+    if (cap !== null && cap > 0) state.caps.exposure = cap;
+    var single = num(findKey(s, 'max_single_risk_pct'));
+    if (single !== null) state.caps.single = single;
+    renderKpis();
+  }
+
+  function setUptime(sec) { $('uptime').textContent = fmtDur(sec); }
+
+  function onTelemetry(p) {
+    state.lastMsg = Date.now();
+    if (p.uptime_sec !== undefined) setUptime(p.uptime_sec);
+    if (Array.isArray(p.workers)) { state.workers = p.workers; renderWorkers(); }
+    if (p.guardrails) {
+      var g = p.guardrails;
+      Object.keys(g).forEach(function (k) { state.guard[k] = g[k]; });
+      renderKpis();
+    }
+    if (Array.isArray(p.decisions) && p.decisions.length) mergeDecisions(p.decisions);
+    $('last-update').textContent = new Date().toLocaleTimeString([], { hour12: false });
+  }
+
+  /* ---------------------------------------------------------------------- KPIs */
+  function breakerNames() {
+    var b = state.guard.active_breakers;
+    if (Array.isArray(b)) return b.map(function (x) { return typeof x === 'string' ? x : short(pick(x, ['name', 'code', 'breaker', 'reason']) || x, 32); });
+    if (b && typeof b === 'object') return Object.keys(b);
+    return [];
+  }
+  function pausedWorkers() {
+    var p = state.guard.paused_workers;
+    if (Array.isArray(p)) return p;
+    if (p && typeof p === 'object') return Object.keys(p);
+    return [];
+  }
+  function avgWeight() {
+    var vals = Object.keys(state.weights).map(function (k) { return state.weights[k]; });
+    if (!vals.length) return null;
+    return vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+  }
+
+  function renderKpis() {
+    // exposure
+    var exp = num(state.guard.portfolio_exposure_pct) || 0;
+    var cap = state.caps.exposure || 3.0;
+    var ratio = Math.max(0, Math.min(1, exp / cap));
+    $('kpi-exposure-val').textContent = exp.toFixed(2) + '%';
+    $('kpi-exposure-of').textContent = '/ ' + cap.toFixed(1) + '%';
+    $('kpi-exposure-cap').textContent = 'max ' + cap.toFixed(1) + '%';
+    var bar = $('kpi-exposure-bar');
+    bar.style.width = (ratio * 100).toFixed(1) + '%';
+    bar.className = 'bar-fill ' + (ratio < 0.6 ? 'bg-emerald-500' : ratio < 0.85 ? 'bg-amber-400' : 'bg-red-500');
+    $('kpi-exposure-note').textContent = (ratio * 100).toFixed(0) + '% of cap used \u00b7 headroom ' + Math.max(0, cap - exp).toFixed(2) + '%';
+
+    // pnl
+    var pnl = num(state.guard.daily_pnl_pct) || 0;
+    var pv = $('kpi-pnl-val'), pb = $('kpi-pnl-badge');
+    pv.textContent = (pnl > 0 ? '+' : '') + pnl.toFixed(2) + '%';
+    if (pnl > 0.0005) { pv.className = 'text-3xl font-semibold mono text-emerald-300'; pb.className = 'badge b-green'; pb.textContent = 'PROFIT'; }
+    else if (pnl < -0.0005) { pv.className = 'text-3xl font-semibold mono text-red-300'; pb.className = 'badge b-red'; pb.textContent = 'DRAWDOWN'; }
+    else { pv.className = 'text-3xl font-semibold mono text-slate-200'; pb.className = 'badge b-gray'; pb.textContent = 'FLAT'; }
+
+    // guardrails
+    var names = breakerNames(), paused = pausedWorkers();
+    var gs = $('kpi-guard-status'), gb = $('kpi-guard-badge'), gd = $('kpi-guard-detail');
+    var label, tone;
+    if (state.guard.global_pause) { label = 'GLOBAL PAUSE'; tone = 'amber'; }
+    else if (names.length > 0) { label = 'TRIPPED'; tone = 'red'; }
+    else { label = 'ACTIVE'; tone = 'green'; }
+    gs.textContent = label;
+    gs.className = 'text-3xl font-semibold tracking-tight ' + (tone === 'green' ? 'text-emerald-300' : tone === 'red' ? 'text-red-300' : 'text-amber-300');
+    gb.textContent = label; gb.className = 'badge b-' + tone;
+    gd.textContent = (names.length ? names.length + ' breaker' + (names.length > 1 ? 's' : '') + ': ' + names.join(', ') : 'No breakers tripped') +
+      ' \u00b7 ' + paused.length + ' worker' + (paused.length === 1 ? '' : 's') + ' paused';
+    $('btn-pause').textContent = state.guard.global_pause ? 'Resume (Global)' : 'Global Pause';
+    $('btn-pause').className = 'btn ' + (state.guard.global_pause ? 'btn-green' : 'btn-amber');
+
+    // council
+    var mult = avgWeight();
+    var m = mult === null ? 1.0 : mult;
+    $('kpi-council-mult').textContent = m.toFixed(2) + 'x';
+    $('kpi-council-marker').style.left = (Math.max(0, Math.min(1, (m - W_MIN) / (W_MAX - W_MIN))) * 100).toFixed(1) + '%';
+    var modeText = state.councilMode || '--';
+    $('kpi-council-mode').textContent = modeText;
+    $('council-mode-chip').textContent = modeText;
+    var regime = state.councilLast ? pick(state.councilLast, ['regime', 'market_regime', 'verdict', 'summary']) : undefined;
+    $('kpi-council-detail').textContent = regime !== undefined ? 'Regime: ' + short(regime, 56) : 'Regime: awaiting first audit';
+  }
+
+  /* ------------------------------------------------------------------- workers */
+  function statusTone(s) {
+    s = String(s || '').toUpperCase();
+    if (s === 'RUNNING') return 'green';
+    if (s === 'PAUSED') return 'amber';
+    if (s === 'DEGRADED') return 'red';
+    return 'gray';
+  }
+
+  function renderWorkers() {
+    var body = $('workers-body');
+    var ws = state.workers;
+    $('worker-count').textContent = ws.length + ' worker' + (ws.length === 1 ? '' : 's');
+    if (!ws.length) { body.innerHTML = '<tr><td colspan="10" class="text-slate-500 py-6 text-center">No workers reported.</td></tr>'; return; }
+    body.innerHTML = ws.map(function (w) {
+      var name = w.worker_name || w.name || '?';
+      var st = String(w.status || 'unknown').toUpperCase();
+      if (w.paused && st === 'RUNNING') st = 'PAUSED';
+      var tone = statusTone(st);
+      var factor = state.weights[name];
+      var weightCell = factor === undefined
+        ? '<span class="text-slate-600" title="Weights are tuned per signal agent (agent_*), not per infrastructure worker">n/a</span>'
+        : '<span class="mono ' + (factor > 1.0001 ? 'text-emerald-300' : factor < 0.9999 ? 'text-amber-300' : 'text-slate-300') + '">' + factor.toFixed(2) + 'x</span>';
+      var hb = num(w.seconds_since_heartbeat);
+      var hbTxt = hb === null ? '--' : hb.toFixed(1) + 's ago';
+      var hbTone = hb !== null && hb > 6 ? 'text-red-300' : 'text-slate-400';
+      var errTitle = w.last_error ? ' title="' + esc(w.last_error) + '"' : '';
+      var pauseBtn = w.paused
+        ? '<button class="btn btn-green btn-xs" data-act="resume" data-worker="' + esc(name) + '" type="button">Resume</button>'
+        : '<button class="btn btn-amber btn-xs" data-act="pause" data-worker="' + esc(name) + '" type="button">Pause</button>';
+      var crashBtn = '<button class="btn btn-red btn-xs" data-act="crash" data-worker="' + esc(name) + '" type="button" title="Inject a fault and watch backoff self-healing">Crash</button>';
+      return '<tr>' +
+        '<td class="mono font-semibold text-slate-200">' + esc(name) + '</td>' +
+        '<td><span class="badge b-' + tone + '">' + esc(st) + '</span></td>' +
+        '<td class="mono text-slate-300">' + esc(fmtDur(w.uptime_sec)) + '</td>' +
+        '<td class="mono text-slate-300">' + esc(w.processed_count !== undefined ? w.processed_count : '--') + '</td>' +
+        '<td class="mono ' + (Number(w.error_count) > 0 ? 'text-red-300' : 'text-slate-400') + '"' + errTitle + '>' + esc(w.error_count !== undefined ? w.error_count : '--') + '</td>' +
+        '<td class="mono text-slate-400">' + esc(w.restarts !== undefined ? w.restarts : '--') + '</td>' +
+        '<td class="mono text-slate-500">' + esc(w.pid !== undefined ? w.pid : '--') + '</td>' +
+        '<td class="mono ' + hbTone + '">' + esc(hbTxt) + '</td>' +
+        '<td>' + weightCell + '</td>' +
+        '<td class="space-x-1">' + pauseBtn + crashBtn + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  $('workers-body').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    var worker = btn.getAttribute('data-worker'), act = btn.getAttribute('data-act');
+    btn.disabled = true;
+    var req;
+    if (act === 'pause') req = api('/api/v1/control/pause', { method: 'POST', body: { worker: worker, reason: 'dashboard' } });
+    else if (act === 'resume') req = api('/api/v1/control/resume', { method: 'POST', body: { worker: worker } });
+    else req = api('/api/v1/control/crash', { method: 'POST', body: { worker: worker, message: 'chaos: injected from Mission Control' } });
+    req.then(function () {
+      var msg = act === 'crash'
+        ? 'Fault injected into <b>' + esc(worker) + '</b>. Watch it go DEGRADED, back off exponentially, then self-heal.'
+        : '<b>' + esc(worker) + '</b> ' + (act === 'pause' ? 'paused.' : 'resumed.');
+      showResult(act === 'crash' ? 'warn' : 'info', msg);
+      if (!state.wsOpen) refreshRest();
+    }).catch(function (e) { showResult('bad', 'Request failed: ' + esc(e.message)); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  /* ------------------------------------------------------------------- ledger */
+  function normDecision(d) {
+    var reason = pick(d, ['reason_code', 'reason_codes', 'reasons', 'reason', 'code']);
+    if (reason === undefined) reason = pickLike(d, /reason/i);
+    if (Array.isArray(reason)) reason = reason.join(', ');
+    else if (reason && typeof reason === 'object') reason = short(reason, 40);
+    var lat = pick(d, ['eval_latency_ms', 'evaluation_latency_ms', 'decision_latency_ms', 'processing_ms', 'latency_ms']);
+    if (lat === undefined) lat = pickLike(d, /latency|_ms$/i);
+    var ts = pick(d, ['ts', 'timestamp', 'created_utc', 'created_at', 'time', 'logged_at', 'ts_utc']);
+    if (ts === undefined) ts = pickLike(d, /(^|_)(ts|time|utc|at)$/i);
+    return {
+      id: d.id !== undefined ? d.id : (d.event_id !== undefined ? d.event_id : null),
+      ts: ts,
+      approved: truthy(pick(d, ['approved', 'is_approved', 'verdict'])),
+      reason: reason === undefined || reason === '' ? '' : String(reason),
+      worker: pick(d, ['source_worker', 'worker', 'agent']),
+      asset: pick(d, ['asset_or_entity', 'asset', 'symbol']),
+      side: pick(d, ['side']),
+      proposed: num(pick(d, ['proposed_risk_pct', 'risk_pct'])),
+      adjusted: num(pick(d, ['adjusted_risk_pct', 'approved_risk_pct', 'final_risk_pct'])),
+      latency: num(lat),
+      raw: d
+    };
+  }
+
+  function mergeDecisions(list) {
+    var added = 0;
+    list.forEach(function (d) {
+      var n = normDecision(d);
+      var key = n.id !== null ? 'id:' + n.id : 'raw:' + JSON.stringify(d);
+      if (state.seen[key]) return;
+      state.seen[key] = true;
+      state.decisions.push(n);
+      if (!state.firstPaint) state.fresh[key] = true;
+      n.key = key;
+      added += 1;
+    });
+    if (!added) return;
+    state.decisions.sort(function (a, b) {
+      if (a.id !== null && b.id !== null && !isNaN(Number(a.id)) && !isNaN(Number(b.id))) return Number(b.id) - Number(a.id);
+      return 0;
+    });
+    if (state.decisions.length > MAX_ROWS) {
+      state.decisions.slice(MAX_ROWS).forEach(function (n) { delete state.seen[n.key]; });
+      state.decisions.length = MAX_ROWS;
+    }
+    renderLedger();
+    state.firstPaint = false;
+  }
+
+  function renderLedger() {
+    var all = state.decisions;
+    var ok = all.filter(function (n) { return n.approved; }).length;
+    var bad = all.length - ok;
+    $('cnt-ok').textContent = ok + ' approved';
+    $('cnt-bad').textContent = bad + ' rejected';
+    $('cnt-rate').textContent = all.length ? Math.round(ok * 100 / all.length) + '% approval' : '-- approval';
+    var rows = all.filter(function (n) {
+      return state.filter === 'all' || (state.filter === 'approved' ? n.approved : !n.approved);
+    }).slice(0, SHOW_ROWS);
+    var body = $('ledger-body');
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="text-slate-500 py-6 text-center">No matching decisions yet&hellip;</td></tr>'; return; }
+    body.innerHTML = rows.map(function (n) {
+      var fresh = state.fresh[n.key] ? ' fresh' : '';
+      var verdict = n.approved ? '<span class="badge b-green">APPROVED</span>' : '<span class="badge b-red">REJECTED</span>';
+      var reason = n.reason ? '<span class="mono ' + (n.approved ? 'text-emerald-300' : 'text-red-300') + '">' + esc(n.reason) + '</span>' : '<span class="text-slate-600">--</span>';
+      var risk = fmtPct(n.proposed) + (n.adjusted !== null ? ' <span class="text-slate-500">&rarr;</span> ' + (n.approved ? fmtPct(n.adjusted) : '<span class="text-slate-500">0.00%</span>') : '');
+      var lat = n.latency === null ? '--' : n.latency.toFixed(n.latency < 10 ? 2 : 1) + ' ms';
+      var side = String(n.side || '').toUpperCase();
+      var sideCls = side === 'BUY' ? 'text-emerald-300' : side === 'SELL' ? 'text-red-300' : 'text-slate-400';
+      return '<tr class="' + (n.approved ? 'row-ok' : 'row-bad') + fresh + '">' +
+        '<td class="mono text-slate-400">' + esc(fmtTime(n.ts)) + '</td>' +
+        '<td>' + verdict + '</td>' +
+        '<td>' + reason + '</td>' +
+        '<td class="mono text-slate-300">' + esc(n.worker || '--') + '</td>' +
+        '<td class="mono text-slate-200">' + esc(n.asset || '--') + '</td>' +
+        '<td class="mono ' + sideCls + '">' + esc(side || '--') + '</td>' +
+        '<td class="mono text-slate-300">' + risk + '</td>' +
+        '<td class="mono text-slate-300">' + esc(lat) + '</td>' +
+        '</tr>';
+    }).join('');
+    state.fresh = {};
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.filter-btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      state.filter = btn.getAttribute('data-filter');
+      Array.prototype.forEach.call(document.querySelectorAll('.filter-btn'), function (b) { b.classList.toggle('active', b === btn); });
+      renderLedger();
+    });
+  });
+
+  /* ------------------------------------------------------------------ council */
+  function extractWeights(body) {
+    var out = {};
+    var root = body && body.weights && typeof body.weights === 'object' ? body.weights : body;
+    function visit(o, depth) {
+      if (!o || typeof o !== 'object' || Array.isArray(o) || depth > 3) return;
+      Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (typeof v === 'number' && isFinite(v) && v >= W_MIN - 1e-9 && v <= W_MAX + 1e-9 && !/^(min|max|bounds?|lower|upper|version)/i.test(k)) {
+          out[k] = v;
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+          var f = pick(v, ['factor', 'weight', 'multiplier', 'value']);
+          if (typeof f === 'number' && isFinite(f)) out[k] = f; else visit(v, depth + 1);
+        }
+      });
+    }
+    visit(root, 0);
+    return out;
+  }
+
+  function loadCouncilState() {
+    api('/api/v1/council/weights').then(function (b) {
+      state.weights = extractWeights(b);
+      if (b && b.mode) state.councilMode = b.mode;
+      renderWeights(); renderWorkers(); renderKpis();
+    }).catch(function () {});
+    api('/api/v1/council/history?limit=1').then(function (h) {
+      if (h && h.mode) state.councilMode = h.mode;
+      var item = h && h.items && h.items[0];
+      if (item && !state.councilBusy) { state.councilLast = item; if (!state.councilShown) renderCouncil(item); }
+      renderKpis();
+    }).catch(function () {});
+  }
+
+  function loadCaps() {
+    api('/api/v1/guardrails/status').then(applyStatus).catch(function () {});
+  }
+
+  function renderWeights() {
+    var box = $('weights-list');
+    var keys = Object.keys(state.weights).sort();
+    if (!keys.length) { box.innerHTML = '<p class="text-xs text-slate-500">No tuned weights yet (all agents run at 1.00x).</p>'; return; }
+    box.innerHTML = keys.map(function (k) {
+      var v = state.weights[k];
+      var pos = Math.max(0, Math.min(1, (v - W_MIN) / (W_MAX - W_MIN))) * 100;
+      var color = v > 1.0001 ? 'bg-emerald-500' : v < 0.9999 ? 'bg-amber-400' : 'bg-sky-500';
+      return '<div class="flex items-center gap-2 text-[11px]">' +
+        '<span class="mono w-28 truncate text-slate-300" title="' + esc(k) + '">' + esc(k) + '</span>' +
+        '<div class="flex-1 bar-track" style="height:0.45rem"><div class="bar-fill ' + color + '" style="width:' + pos.toFixed(1) + '%"></div></div>' +
+        '<span class="mono w-12 text-right text-slate-200">' + v.toFixed(2) + 'x</span></div>';
+    }).join('');
+  }
+
+  function findTranscript(run) {
+    var keys = ['transcript', 'debate', 'deliberation', 'messages', 'agents', 'opinions', 'votes', 'turns', 'rounds'];
+    var i, k, v;
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i]; v = run && run[k];
+      if (Array.isArray(v) && v.length) return v;
+    }
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i]; v = run && run[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) {
+        return Object.keys(v).map(function (name) { return { agent: name, message: v[name] }; });
+      }
+    }
+    return null;
+  }
+
+  function turnHtml(t, idx) {
+    var role, text;
+    if (typeof t === 'string') { role = 'Agent ' + (idx + 1); text = t; }
+    else {
+      role = pick(t, ['agent', 'role', 'name', 'speaker', 'persona']) || ('Agent ' + (idx + 1));
+      text = pick(t, ['message', 'text', 'opinion', 'argument', 'reasoning', 'rationale', 'content', 'analysis', 'verdict', 'summary']);
+      if (text === undefined) text = JSON.stringify(t);
+      else if (typeof text === 'object') text = JSON.stringify(text);
+    }
+    var tones = ['border-sky-800', 'border-violet-800', 'border-amber-800', 'border-emerald-800'];
+    return '<div class="rounded-lg border ' + tones[idx % tones.length] + ' bg-slate-900/60 px-3 py-2">' +
+      '<div class="text-[10px] uppercase tracking-widest text-slate-400 mb-0.5">' + esc(role) + '</div>' +
+      '<div class="text-xs text-slate-200 leading-relaxed">' + esc(text) + '</div></div>';
+  }
+
+  function renderCouncil(run) {
+    state.councilShown = true;
+    var meta = $('council-meta'), box = $('council-transcript');
+    if (!run) { return; }
+    var chips = [];
+    var verdict = pick(run, ['verdict', 'regime', 'market_regime', 'summary']);
+    var tier = pick(run, ['provider_tier', 'tier', 'provider', 'tier_used', 'provider_used']);
+    var lat = num(pick(run, ['latency_ms', 'duration_ms', 'elapsed_ms']));
+    var trig = pick(run, ['trigger']);
+    if (verdict !== undefined) chips.push('<span class="badge b-blue" title="verdict">' + esc(short(verdict, 40)) + '</span>');
+    if (tier !== undefined) chips.push('<span class="badge b-gray" title="provider tier">tier: ' + esc(short(tier, 28)) + '</span>');
+    if (lat !== null) chips.push('<span class="badge b-gray">' + lat.toFixed(0) + ' ms</span>');
+    if (trig !== undefined) chips.push('<span class="badge b-gray">trigger: ' + esc(short(trig, 20)) + '</span>');
+    meta.innerHTML = chips.join('');
+    var turns = findTranscript(run);
+    box.innerHTML = turns
+      ? turns.map(turnHtml).join('')
+      : '<p class="text-xs text-slate-400">This audit record carries no per-agent transcript field; the full record is below.</p>';
+    $('council-raw').textContent = JSON.stringify(run, null, 2);
+    $('council-raw-wrap').classList.remove('hidden');
+  }
+
+  /* ------------------------------------------------------------------ actions */
+  function setBusy(btn, busy, label) {
+    if (busy) { btn.dataset.label = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> ' + esc(label); }
+    else { btn.disabled = false; if (btn.dataset.label) btn.textContent = btn.dataset.label; }
+  }
+
+  function injectTrade(btn, risk, label) {
+    var payload = { source_worker: 'manual_injector', asset_or_entity: 'EURUSD', side: 'BUY', proposed_risk_pct: risk, confidence_score: 0.9, latency_ms: 0 };
+    var t0 = performance.now();
+    setBusy(btn, true, 'Injecting\u2026');
+    api('/api/v1/events/inject', { method: 'POST', body: payload }).then(function (res) {
+      var rtt = performance.now() - t0;
+      var dec = (res && res.decision) || {};
+      var approved = truthy(pick(dec, ['approved']));
+      var reason = pick(dec, ['reason_code', 'reason_codes', 'reasons', 'reason']);
+      if (reason === undefined) reason = pickLike(dec, /reason/i);
+      if (Array.isArray(reason)) reason = reason.join(', ');
+      var lat = num(pick(dec, ['eval_latency_ms', 'evaluation_latency_ms', 'decision_latency_ms', 'processing_ms', 'latency_ms']));
+      if (lat === null) lat = num(pickLike(dec, /latency|_ms$/i));
+      var adj = num(pick(dec, ['adjusted_risk_pct']));
+      var head = approved ? 'APPROVED' : 'REJECTED';
+      var html = '<b>' + head + '</b> &middot; ' + esc(label) +
+        (reason ? ' &middot; <span class="mono">' + esc(reason) + '</span>' : '') +
+        (approved && adj !== null ? ' &middot; final risk <span class="mono">' + adj.toFixed(2) + '%</span>' : '') +
+        (lat !== null ? ' &middot; engine latency <span class="mono">' + lat.toFixed(2) + ' ms</span>' : '') +
+        ' &middot; HTTP round-trip <span class="mono">' + rtt.toFixed(1) + ' ms</span>';
+      showResult(approved ? 'ok' : 'bad', html);
+      if (!state.wsOpen) refreshRest();
+    }).catch(function (e) { showResult('bad', 'Inject failed: ' + esc(e.message)); })
+      .then(function () { setBusy(btn, false); });
+  }
+
+  $('btn-inject-bad').addEventListener('click', function () { injectTrade(this, 5.0, 'oversized 5.0% risk trade'); });
+  $('btn-inject-good').addEventListener('click', function () { injectTrade(this, 0.5, 'valid 0.5% trade'); });
+
+  $('btn-council').addEventListener('click', function () {
+    var btn = this, t0 = performance.now();
+    state.councilBusy = true;
+    setBusy(btn, true, 'Council deliberating\u2026');
+    showResult('info', 'The 4-agent AI Council is snapshotting the ledger and deliberating&hellip;');
+    api('/api/v1/council/run', { method: 'POST' }).then(function (run) {
+      state.councilLast = run;
+      renderCouncil(run);
+      var secs = ((performance.now() - t0) / 1000).toFixed(2);
+      showResult('ok', 'Council audit complete in <span class="mono">' + secs + ' s</span>. Debate transcript and <span class="mono">weights.json</span> updated.');
+      loadCouncilState();
+    }).catch(function (e) { showResult('bad', 'Council audit failed: ' + esc(e.message)); })
+      .then(function () { state.councilBusy = false; setBusy(btn, false); renderKpis(); });
+  });
+
+  $('btn-pause').addEventListener('click', function () {
+    var btn = this, pausing = !state.guard.global_pause;
+    btn.disabled = true;
+    api(pausing ? '/api/v1/control/pause' : '/api/v1/control/resume', { method: 'POST', body: pausing ? { reason: 'dashboard' } : {} })
+      .then(function (res) {
+        state.guard.global_pause = Boolean(res && res.global_pause);
+        if (res && res.paused_workers !== undefined) state.guard.paused_workers = res.paused_workers;
+        renderKpis();
+        showResult(pausing ? 'warn' : 'ok', pausing ? 'Global pause engaged. Workers idle and every new event is held.' : 'Global pause released. Workers resumed.');
+      }).catch(function (e) { showResult('bad', 'Request failed: ' + esc(e.message)); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  $('btn-clear-breakers').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    api('/api/v1/control/resume', { method: 'POST', body: { clear_breakers: true } }).then(function (res) {
+      state.guard.global_pause = Boolean(res && res.global_pause);
+      showResult('ok', 'Resumed and released <b>' + esc(res && res.breakers_cleared !== undefined ? res.breakers_cleared : 0) + '</b> circuit breaker(s).');
+      if (!state.wsOpen) refreshRest();
+    }).catch(function (e) { showResult('bad', 'Request failed: ' + esc(e.message)); })
+      .then(function () { btn.disabled = false; });
+  });
+
+  $('btn-reset').addEventListener('click', function () {
+    if (!window.confirm('Reset the demo? This wipes the ledger, releases breakers, resets weights.json and re-seeds the demo story.')) return;
+    var btn = this;
+    setBusy(btn, true, 'Resetting\u2026');
+    api('/api/v1/control/reset-demo', { method: 'POST', body: { seed: true } }).then(function () {
+      state.decisions = []; state.seen = {}; state.fresh = {}; state.firstPaint = true;
+      state.councilLast = null; state.councilShown = false; state.weights = {};
+      $('council-transcript').innerHTML = '<p class="text-xs text-slate-500">Demo reset. Run a new AI Council audit to watch the debate.</p>';
+      $('council-meta').innerHTML = '';
+      $('council-raw-wrap').classList.add('hidden');
+      renderLedger(); renderWeights(); renderWorkers(); renderKpis();
+      showResult('ok', 'Demo reset: ledger wiped, breakers released, weights restored, demo story re-seeded.');
+      reconnectNow();
+      api('/api/v1/audit?limit=50').then(function (d) { if (d && d.items) mergeDecisions(d.items); }).catch(function () {});
+      loadCouncilState(); loadCaps();
+    }).catch(function (e) { showResult('bad', 'Reset failed: ' + esc(e.message)); })
+      .then(function () { setBusy(btn, false); });
+  });
+
+  /* --------------------------------------------------------------------- boot */
+  setBadge(false);
+  renderKpis();
+  api('/health').then(function (h) {
+    if (h && h.version) $('version').textContent = h.version;
+    if (h && h.uptime_sec !== undefined) setUptime(h.uptime_sec);
+  }).catch(function () {});
+  api('/api/v1/audit?limit=50').then(function (d) { if (d && d.items) mergeDecisions(d.items); }).catch(function () {});
+  loadCaps();
+  loadCouncilState();
+  connect();
+  startPolling();   // runs until the WebSocket opens; also the fallback whenever it drops
+  state.slowTimer = setInterval(function () { loadCaps(); loadCouncilState(); }, 8000);
+  setInterval(function () {
+    if (state.wsOpen && Date.now() - state.lastMsg > 5000 && state.ws) { try { state.ws.close(); } catch (e) { /* ignore */ } }
+  }, 2000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+aegisflow_data/
+*.db
+*.db-wal
+*.db-shm
+.venv/
